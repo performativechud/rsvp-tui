@@ -1,0 +1,27 @@
+[package]
+name = "rsvp-tui"
+version = "0.1.0"
+edition = "2021"
+description = "RSVP speed reader with a TUI and CLI"
+license = "MIT"
+
+[[bin]]
+name = "rsvp-tui"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+dirs = "7"
+html2text = "0.17"
+pdf-extract = "0.12"
+ratatui = "0.30"
+roxmltree = "0.20"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+zip = "9"
+
+[dev-dependencies]
+assert_cmd = "2"

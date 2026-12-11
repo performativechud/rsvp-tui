@@ -1,0 +1,114 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Entry {
+    pub path: String,
+    pub index: usize,
+    pub total: usize,
+    pub wpm: u32,
+    pub mtime: u64,
+    pub size: u64,
+    pub last_opened: u64,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Store {
+    #[serde(default)]
+    pub files: HashMap<String, Entry>,
+}
+
+impl Store {
+    pub fn key(path: &Path) -> String {
+        let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        blake3::hash(canonical.to_string_lossy().as_bytes())
+            .to_hex()
+            .to_string()
+    }
+
+    pub fn get(&self, path: &Path) -> Option<&Entry> {
+        self.files.get(&Self::key(path))
+    }
+
+    pub fn put(&mut self, entry: Entry) {
+        self.files.insert(Self::key(Path::new(&entry.path)), entry);
+    }
+
+    pub fn recents(&self, limit: usize) -> Vec<&Entry> {
+        let mut all: Vec<&Entry> = self.files.values().collect();
+        all.sort_by_key(|e| std::cmp::Reverse(e.last_opened));
+        all.truncate(limit);
+        all
+    }
+}
+
+pub fn store_path() -> PathBuf {
+    dirs::state_dir()
+        .or_else(dirs::data_local_dir)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("rsvp-tui/progress.toml")
+}
+
+pub fn load() -> Store {
+    let path = store_path();
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return Store::default();
+    };
+    match toml::from_str(&raw) {
+        Ok(store) => store,
+        Err(err) => {
+            eprintln!("warning: {}: {err}; progress reset", path.display());
+            Store::default()
+        }
+    }
+}
+
+pub fn save(store: &Store) -> Result<()> {
+    let path = store_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).context("create state dir")?;
+    }
+    let text = toml::to_string_pretty(store).context("serialise progress")?;
+    // Unique temp name: concurrent readers must not clobber each other's temp file.
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    std::fs::write(&tmp, text).context("write progress")?;
+    std::fs::rename(&tmp, &path).context("replace progress")?;
+    Ok(())
+}
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+pub fn file_meta(path: &Path) -> (u64, u64) {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return (0, 0);
+    };
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    (mtime, meta.len())
+}
+
+pub fn entry_for(path: &Path, index: usize, total: usize, wpm: u32) -> Entry {
+    let (mtime, size) = file_meta(path);
+    Entry {
+        path: path.to_string_lossy().into_owned(),
+        index: index.min(total.saturating_sub(1)),
+        total,
+        wpm,
+        mtime,
+        size,
+        last_opened: now(),
+    }
+}
