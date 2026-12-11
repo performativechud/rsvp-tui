@@ -188,6 +188,35 @@ fn continue_without_history_explains() {
 }
 
 #[test]
+fn continue_refuses_legacy_relative_entry() {
+    let state = state_dir("continue-relative");
+    let dir = state.join("rsvp-tui");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("progress.toml"),
+        r#"
+[files.legacy]
+path = "book.txt"
+index = 0
+total = 1
+wpm = 300
+mtime = 0
+size = 0
+last_opened = 1
+"#,
+    )
+    .unwrap();
+    let out = run({
+        let mut c = rsvp(&state);
+        c.arg("-c");
+        c
+    });
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("is relative"), "{err}");
+}
+
+#[test]
 fn continue_refuses_without_terminal() {
     let state = state_dir("continue-tty");
     let file = fixture("sample.txt");

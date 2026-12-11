@@ -48,7 +48,7 @@ impl Store {
 
 /// Most recently opened entry.
 pub fn most_recent(store: &Store) -> Option<&Entry> {
-    store.recents(1).into_iter().next()
+    store.files.values().max_by_key(|e| e.last_opened)
 }
 
 /// Resolve a path against the current directory so saved entries survive a cwd change.
@@ -100,7 +100,7 @@ pub fn save(store: &Store) -> Result<()> {
 pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
+        .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
 }
 

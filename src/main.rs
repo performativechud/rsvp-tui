@@ -171,7 +171,14 @@ fn run(cli: Cli) -> Result<()> {
                     let Some(entry) = progress::most_recent(&store) else {
                         bail!("no reading history yet; usage: rsvp-tui <file>");
                     };
-                    let path = progress::absolute(Path::new(&entry.path));
+                    let saved = Path::new(&entry.path);
+                    if saved.is_relative() {
+                        bail!(
+                            "saved path `{}` is relative; open the file once with `rsvp-tui <file>` to refresh it",
+                            saved.display()
+                        );
+                    }
+                    let path = progress::absolute(saved);
                     if !std::io::stdout().is_terminal() {
                         bail!(
                             "--continue needs a terminal; use `rsvp-tui read {}`",
