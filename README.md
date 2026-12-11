@@ -1,5 +1,7 @@
 # rsvp-tui
 
+[![CI](https://github.com/performativechud/rsvp-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/performativechud/rsvp-tui/actions/workflows/ci.yml)
+
 Speed reading in the terminal: one word (or a few) at a time, RSVP style.
 Reads plain text, Markdown, HTML, EPUB, PDF, DOCX, ODT, and RTF. Remembers
 where you stopped in every file.
@@ -7,6 +9,8 @@ where you stopped in every file.
 ## Install
 
 ```sh
+cargo install --git https://github.com/performativechud/rsvp-tui
+# or from a local clone
 cargo install --path .
 # or
 make install

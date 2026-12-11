@@ -3,7 +3,12 @@ name = "rsvp-tui"
 version = "0.1.0"
 edition = "2021"
 description = "RSVP speed reader with a TUI and CLI"
+repository = "https://github.com/performativechud/rsvp-tui"
+readme = "README.md"
 license = "MIT"
+keywords = ["rsvp", "speed-reading", "tui", "cli", "ebook"]
+categories = ["command-line-utilities"]
+exclude = [".serena/**"]
 
 [[bin]]
 name = "rsvp-tui"
