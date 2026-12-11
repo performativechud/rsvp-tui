@@ -6,6 +6,8 @@ Speed reading in the terminal: one word (or a few) at a time, RSVP style.
 Reads plain text, Markdown, HTML, EPUB, PDF, DOCX, ODT, and RTF. Remembers
 where you stopped in every file.
 
+![rsvp-tui demo](demo.gif)
+
 ## Install
 
 ```sh
