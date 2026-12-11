@@ -22,6 +22,10 @@ struct Cli {
     /// File to read (txt, md, html, epub, pdf, docx, odt, rtf, ...)
     file: Option<PathBuf>,
 
+    /// Continue the most recently read file from where you stopped
+    #[arg(short = 'c', long = "continue", conflicts_with = "file")]
+    continue_last: bool,
+
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -163,7 +167,13 @@ fn run(cli: Cli) -> Result<()> {
         None => match cli.file {
             Some(file) => tui::run(file, cfg, store)?,
             None => {
-                if std::io::stdout().is_terminal() {
+                if cli.continue_last {
+                    let path = store.recents(1).first().map(|e| PathBuf::from(&e.path));
+                    match path {
+                        Some(path) => tui::run(path, cfg, store)?,
+                        None => bail!("no reading history yet; usage: rsvp-tui <file>"),
+                    }
+                } else if std::io::stdout().is_terminal() {
                     if let Some(file) = tui::launcher(&store)? {
                         tui::run(file, cfg, store)?;
                     }

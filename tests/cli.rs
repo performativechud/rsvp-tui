@@ -175,6 +175,19 @@ fn reset_forgets_position() {
 }
 
 #[test]
+fn continue_without_history_explains() {
+    let state = state_dir("continue-empty");
+    let out = run({
+        let mut c = rsvp(&state);
+        c.arg("--continue");
+        c
+    });
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("no reading history"), "{err}");
+}
+
+#[test]
 fn help_works_without_subcommand() {
     let state = state_dir("help");
     let out = run({

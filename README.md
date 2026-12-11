@@ -16,6 +16,7 @@ make install
 
 ```sh
 rsvp-tui book.epub      # TUI, resumes where you left off
+rsvp-tui --continue     # resume the most recently read file
 rsvp-tui read book.pdf  # headless, same speed, no TUI
 rsvp-tui progress       # saved positions for every file
 rsvp-tui reset book.epub # forget the saved position
