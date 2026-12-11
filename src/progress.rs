@@ -64,7 +64,9 @@ pub fn absolute(path: &Path) -> PathBuf {
 }
 
 pub fn store_path() -> PathBuf {
-    dirs::state_dir()
+    std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(dirs::state_dir)
         .or_else(dirs::data_local_dir)
         .unwrap_or_else(|| PathBuf::from("."))
         .join("rsvp-tui/progress.toml")

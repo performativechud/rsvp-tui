@@ -72,8 +72,9 @@ auto_save_secs = 5
 cleanup = true
 ```
 
-CLI flags override the config. Progress lives in
-`~/.local/state/rsvp-tui/progress.toml`, written atomically.
+CLI flags override the config. Progress lives in the platform state directory
+(`~/.local/state/rsvp-tui/progress.toml` on Linux), or under
+`$XDG_STATE_HOME` when it is set. Progress writes are atomic.
 
 ## Notes
 
