@@ -46,6 +46,23 @@ impl Store {
     }
 }
 
+/// Most recently opened entry.
+pub fn most_recent(store: &Store) -> Option<&Entry> {
+    store.recents(1).into_iter().next()
+}
+
+/// Resolve a path against the current directory so saved entries survive a cwd change.
+pub fn absolute(path: &Path) -> PathBuf {
+    let resolved = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|dir| dir.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    };
+    resolved.canonicalize().unwrap_or(resolved)
+}
+
 pub fn store_path() -> PathBuf {
     dirs::state_dir()
         .or_else(dirs::data_local_dir)
@@ -101,7 +118,8 @@ pub fn file_meta(path: &Path) -> (u64, u64) {
 }
 
 pub fn entry_for(path: &Path, index: usize, total: usize, wpm: u32) -> Entry {
-    let (mtime, size) = file_meta(path);
+    let path = absolute(path);
+    let (mtime, size) = file_meta(&path);
     Entry {
         path: path.to_string_lossy().into_owned(),
         index: index.min(total.saturating_sub(1)),
@@ -110,5 +128,37 @@ pub fn entry_for(path: &Path, index: usize, total: usize, wpm: u32) -> Entry {
         mtime,
         size,
         last_opened: now(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(path: &str, last_opened: u64) -> Entry {
+        Entry {
+            path: path.into(),
+            index: 0,
+            total: 1,
+            wpm: 300,
+            mtime: 0,
+            size: 0,
+            last_opened,
+        }
+    }
+
+    #[test]
+    fn most_recent_uses_last_opened() {
+        let mut store = Store::default();
+        store.files.insert("old".into(), entry("old.txt", 10));
+        store.files.insert("new".into(), entry("new.txt", 20));
+        assert_eq!(most_recent(&store).unwrap().path, "new.txt");
+    }
+
+    #[test]
+    fn entry_path_is_absolute() {
+        let entry = entry_for(Path::new("Cargo.toml"), 0, 1, 300);
+        assert!(Path::new(&entry.path).is_absolute(), "{}", entry.path);
+        assert!(entry.path.ends_with("Cargo.toml"), "{}", entry.path);
     }
 }

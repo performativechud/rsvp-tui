@@ -1,5 +1,5 @@
 use std::io::{IsTerminal, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Result};
 use clap::{CommandFactory, Parser, Subcommand};
@@ -168,11 +168,17 @@ fn run(cli: Cli) -> Result<()> {
             Some(file) => tui::run(file, cfg, store)?,
             None => {
                 if cli.continue_last {
-                    let path = store.recents(1).first().map(|e| PathBuf::from(&e.path));
-                    match path {
-                        Some(path) => tui::run(path, cfg, store)?,
-                        None => bail!("no reading history yet; usage: rsvp-tui <file>"),
+                    let Some(entry) = progress::most_recent(&store) else {
+                        bail!("no reading history yet; usage: rsvp-tui <file>");
+                    };
+                    let path = progress::absolute(Path::new(&entry.path));
+                    if !std::io::stdout().is_terminal() {
+                        bail!(
+                            "--continue needs a terminal; use `rsvp-tui read {}`",
+                            path.display()
+                        );
                     }
+                    tui::run(path, cfg, store)?;
                 } else if std::io::stdout().is_terminal() {
                     if let Some(file) = tui::launcher(&store)? {
                         tui::run(file, cfg, store)?;

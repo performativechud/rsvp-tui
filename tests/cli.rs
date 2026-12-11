@@ -188,6 +188,26 @@ fn continue_without_history_explains() {
 }
 
 #[test]
+fn continue_refuses_without_terminal() {
+    let state = state_dir("continue-tty");
+    let file = fixture("sample.txt");
+    run({
+        let mut c = rsvp(&state);
+        c.args(["read", file.to_str().unwrap(), "--no-pause", "--start"]);
+        c
+    });
+    let out = run({
+        let mut c = rsvp(&state);
+        c.arg("-c");
+        c
+    });
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("--continue needs a terminal"), "{err}");
+    assert!(err.contains("sample.txt"), "{err}");
+}
+
+#[test]
 fn help_works_without_subcommand() {
     let state = state_dir("help");
     let out = run({
