@@ -92,6 +92,9 @@ CLI flags override the config. Progress lives in the platform state directory
 - The cleaned text is held in memory alongside compact word ranges: about
   5× the file size, and extraction is linear. A 45 MB log peaks around
   250 MB and finishes in under a second. Books (a few MB) are trivial.
+- Regenerate the demo GIF with `python3 scripts/demo-gif.py` (needs `tmux`,
+  Pillow, and a monospace font). It drives the real binary in a detached tmux
+  session, so no browser or display server is required.
 
 ## License
 
