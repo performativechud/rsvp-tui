@@ -243,10 +243,14 @@ fn print_summary(entries: &[&progress::Entry]) {
     println!();
     if words > 0 && seconds > 0.0 {
         let avg_wpm = words as f64 / (seconds / 60.0);
+        let spent = if seconds < 60.0 {
+            "<1 min".to_string()
+        } else {
+            format!("{:.0} min", seconds / 60.0)
+        };
         println!(
-            "{} files · {done} of {total} words read · avg {avg_wpm:.0} wpm · {:.0} min",
-            entries.len(),
-            seconds / 60.0
+            "{} files · {done} of {total} words read · avg {avg_wpm:.0} wpm · {spent}",
+            entries.len()
         );
     } else {
         println!("{} files · {done} of {total} words read", entries.len());

@@ -1,6 +1,6 @@
 # Maintainer: rsvp-tui <performativechud@users.noreply.github.com>
 pkgname=rsvp-tui
-pkgver=0.1.2
+pkgver=0.1.3
 pkgrel=1
 pkgdesc="Speed-read any book in the terminal (RSVP)"
 arch=('x86_64' 'aarch64')
