@@ -232,6 +232,23 @@ fn print_entry(entry: &progress::Entry) {
 fn print_summary(entries: &[&progress::Entry]) {
     let done: usize = entries.iter().map(|e| (e.index + 1).min(e.total)).sum();
     let total: usize = entries.iter().map(|e| e.total).sum();
+    // Weighted average: sum of word-time over sum of words, ignoring entries
+    // with no wpm so a single unset value cannot dominate.
+    let timed: Vec<&&progress::Entry> = entries.iter().filter(|e| e.wpm > 0).collect();
+    let seconds: f64 = timed
+        .iter()
+        .map(|e| (e.index + 1).min(e.total) as f64 / e.wpm as f64 * 60.0)
+        .sum();
+    let words: usize = timed.iter().map(|e| (e.index + 1).min(e.total)).sum();
     println!();
-    println!("{} files · {done} of {total} words read", entries.len());
+    if words > 0 && seconds > 0.0 {
+        let avg_wpm = words as f64 / (seconds / 60.0);
+        println!(
+            "{} files · {done} of {total} words read · avg {avg_wpm:.0} wpm · {:.0} min",
+            entries.len(),
+            seconds / 60.0
+        );
+    } else {
+        println!("{} files · {done} of {total} words read", entries.len());
+    }
 }

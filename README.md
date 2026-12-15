@@ -11,7 +11,7 @@ where you stopped in every file.
 ## Install
 
 ```sh
-cargo install --git https://github.com/performativechud/rsvp-tui
+cargo install rsvp-tui
 # or from a local clone
 cargo install --path .
 # or
