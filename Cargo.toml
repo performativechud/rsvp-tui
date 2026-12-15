@@ -1,6 +1,6 @@
 [package]
 name = "rsvp-tui"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "RSVP speed reader with a TUI and CLI"
 repository = "https://github.com/performativechud/rsvp-tui"
