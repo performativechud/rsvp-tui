@@ -130,7 +130,16 @@ fn run(cli: Cli) -> Result<()> {
                 save: true,
             };
             let index = player::read_headless(&file, &text, &cfg, opts, &mut store)?;
-            store.put(progress::entry_for(&file, index, text.len(), cfg.wpm));
+            let chapter = text.chapter_at(index).unwrap_or(0) as u32;
+            store.put(progress::entry_for(
+                &file,
+                index,
+                text.len(),
+                cfg.wpm,
+                cfg.chunk_words.max(1) as u32,
+                cfg.orp_position,
+                chapter,
+            ));
             if let Err(err) = progress::save(&store) {
                 eprintln!("warning: save progress: {err:#}");
             }
@@ -145,8 +154,11 @@ fn run(cli: Cli) -> Result<()> {
                 if entries.is_empty() {
                     println!("no reading history yet");
                 }
-                for entry in entries {
+                for entry in &entries {
                     print_entry(entry);
+                }
+                if !entries.is_empty() {
+                    print_summary(&entries);
                 }
             }
         },
@@ -214,4 +226,12 @@ fn print_entry(entry: &progress::Entry) {
         entry.wpm,
         entry.path
     );
+}
+
+/// One-line summary: total words finished across all files.
+fn print_summary(entries: &[&progress::Entry]) {
+    let done: usize = entries.iter().map(|e| (e.index + 1).min(e.total)).sum();
+    let total: usize = entries.iter().map(|e| e.total).sum();
+    println!();
+    println!("{} files · {done} of {total} words read", entries.len());
 }

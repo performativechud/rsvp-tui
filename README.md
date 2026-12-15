@@ -24,7 +24,7 @@ make install
 rsvp-tui book.epub      # TUI, resumes where you left off
 rsvp-tui --continue     # resume the most recently read file
 rsvp-tui read book.pdf  # headless, same speed, no TUI
-rsvp-tui progress       # saved positions for every file
+rsvp-tui progress       # saved positions for every file, plus a totals line
 rsvp-tui reset book.epub # forget the saved position
 rsvp-tui config init    # write the default config
 ```
@@ -51,6 +51,8 @@ Press `/` to open any file by path, or `enter` on an empty list to type a path.
 | `-` / `+` | change WPM |
 | `[` / `]` | chunk size |
 | `g` | goto percentage or word |
+| `/` | find text (wraps from current position) |
+| `c` | chapter list (EPUB / Markdown) |
 | `n` / `p` | next / previous chapter (EPUB) |
 | `r` | restart |
 | `s` | save and quit |

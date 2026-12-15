@@ -88,7 +88,15 @@ pub fn read_headless(
         }
 
         if opts.save && last_save.elapsed() >= Duration::from_secs(cfg.auto_save_secs.max(1)) {
-            store.put(progress::entry_for(path, index, text.len(), opts.wpm));
+            store.put(progress::entry_for(
+                path,
+                index,
+                text.len(),
+                opts.wpm,
+                chunk_size as u32,
+                cfg.orp_position,
+                0,
+            ));
             let _ = progress::save(store);
             last_save = Instant::now();
         }

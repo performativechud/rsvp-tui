@@ -97,6 +97,19 @@ impl Text {
         self.chapters.iter().rposition(|c| c.start <= index)
     }
 
+    /// First word at or after `from` (wrapping) that contains `query`.
+    /// Matches inside a single word; phrases spanning words are not matched.
+    pub fn find_from(&self, query: &str, from: usize) -> Option<usize> {
+        let query = query.trim().to_lowercase();
+        if query.is_empty() || self.words.is_empty() {
+            return None;
+        }
+        let from = from.min(self.words.len());
+        (from..self.words.len())
+            .chain(0..from)
+            .find(|&i| self.word(i).to_lowercase().contains(&query))
+    }
+
     /// How much longer to hold the chunk starting at `index` on screen.
     fn pause_multiplier(&self, index: usize, chunk: usize, cfg: &Config) -> f64 {
         let end = (index + chunk).min(self.words.len());
@@ -302,6 +315,16 @@ mod tests {
     fn word_out_of_range_is_empty() {
         let text = text_from("one");
         assert_eq!(text.word(9), "");
+    }
+
+    #[test]
+    fn find_from_matches_and_wraps() {
+        let text = text_from("alpha beta gamma");
+        assert_eq!(text.find_from("gamma", 0), Some(2));
+        assert_eq!(text.find_from("GAMMA", 0), Some(2));
+        assert_eq!(text.find_from("alpha", 1), Some(0));
+        assert_eq!(text.find_from("missing", 0), None);
+        assert_eq!(text.find_from("", 0), None);
     }
 }
 

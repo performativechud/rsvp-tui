@@ -14,6 +14,21 @@ pub struct Entry {
     pub mtime: u64,
     pub size: u64,
     pub last_opened: u64,
+    /// Per-file reader state. Absent in older stores; serde fills defaults.
+    #[serde(default = "default_chunk")]
+    pub chunk: u32,
+    #[serde(default = "default_orp")]
+    pub orp: f32,
+    #[serde(default)]
+    pub chapter: u32,
+}
+
+fn default_chunk() -> u32 {
+    1
+}
+
+fn default_orp() -> f32 {
+    0.35
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -119,7 +134,15 @@ pub fn file_meta(path: &Path) -> (u64, u64) {
     (mtime, meta.len())
 }
 
-pub fn entry_for(path: &Path, index: usize, total: usize, wpm: u32) -> Entry {
+pub fn entry_for(
+    path: &Path,
+    index: usize,
+    total: usize,
+    wpm: u32,
+    chunk: u32,
+    orp: f64,
+    chapter: u32,
+) -> Entry {
     let path = absolute(path);
     let (mtime, size) = file_meta(&path);
     Entry {
@@ -130,6 +153,9 @@ pub fn entry_for(path: &Path, index: usize, total: usize, wpm: u32) -> Entry {
         mtime,
         size,
         last_opened: now(),
+        chunk,
+        orp: orp as f32,
+        chapter,
     }
 }
 
@@ -146,6 +172,9 @@ mod tests {
             mtime: 0,
             size: 0,
             last_opened,
+            chunk: 1,
+            orp: 0.35,
+            chapter: 0,
         }
     }
 
@@ -159,7 +188,7 @@ mod tests {
 
     #[test]
     fn entry_path_is_absolute() {
-        let entry = entry_for(Path::new("Cargo.toml"), 0, 1, 300);
+        let entry = entry_for(Path::new("Cargo.toml"), 0, 1, 300, 1, 0.35, 0);
         assert!(Path::new(&entry.path).is_absolute(), "{}", entry.path);
         assert!(entry.path.ends_with("Cargo.toml"), "{}", entry.path);
     }

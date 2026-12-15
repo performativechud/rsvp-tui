@@ -18,6 +18,8 @@ enum Mode {
     Normal,
     Help,
     Goto,
+    Search,
+    Chapters,
     Changed,
 }
 
@@ -37,6 +39,7 @@ struct App {
     deadline: Instant,
     accent: Color,
     quit: bool,
+    chapter_sel: usize,
 }
 
 pub fn run(path: PathBuf, cfg: Config, store: Store) -> Result<()> {
@@ -57,9 +60,19 @@ pub fn run(path: PathBuf, cfg: Config, store: Store) -> Result<()> {
         .map(|e| (e.mtime, e.size) != meta || e.total != text.len())
         .unwrap_or(false);
 
+    let chapter_sel = entry
+        .as_ref()
+        .map(|e| e.chapter as usize)
+        .unwrap_or(0)
+        .min(text.chapters().len().saturating_sub(1));
+
     let mut app = App {
         wpm: entry.as_ref().map(|e| e.wpm).unwrap_or(cfg.wpm),
-        chunk: cfg.chunk_words.max(1),
+        chunk: entry
+            .as_ref()
+            .map(|e| e.chunk as usize)
+            .unwrap_or(cfg.chunk_words)
+            .max(1),
         text,
         index,
         playing: !changed,
@@ -72,6 +85,7 @@ pub fn run(path: PathBuf, cfg: Config, store: Store) -> Result<()> {
         deadline: Instant::now() + Duration::from_millis(200),
         accent: config::parse_accent(&cfg.accent),
         quit: false,
+        chapter_sel,
         cfg,
     };
 
@@ -144,6 +158,9 @@ impl App {
             self.index,
             self.text.len(),
             self.wpm,
+            self.chunk as u32,
+            self.cfg.orp_position,
+            self.text.chapter_at(self.index).unwrap_or(0) as u32,
         ));
         if let Err(err) = progress::save(&self.store) {
             eprintln!("warning: save progress: {err}");
@@ -186,6 +203,43 @@ impl App {
                 KeyCode::Char(c) if c.is_ascii_digit() || c == '%' => self.input.push(c),
                 _ => {}
             },
+            Mode::Search => match key.code {
+                KeyCode::Enter => {
+                    if let Some(index) = self.text.find_from(&self.input, self.index + 1) {
+                        self.index = index;
+                    }
+                    self.input.clear();
+                    self.mode = Mode::Normal;
+                }
+                KeyCode::Esc => {
+                    self.input.clear();
+                    self.mode = Mode::Normal;
+                }
+                KeyCode::Backspace => {
+                    self.input.pop();
+                }
+                KeyCode::Char(c) => self.input.push(c),
+                _ => {}
+            },
+            Mode::Chapters => {
+                let count = self.text.chapters().len();
+                match key.code {
+                    KeyCode::Esc | KeyCode::Char('q') => self.mode = Mode::Normal,
+                    KeyCode::Up | KeyCode::Char('k') => {
+                        self.chapter_sel = self.chapter_sel.saturating_sub(1);
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => {
+                        self.chapter_sel = (self.chapter_sel + 1).min(count.saturating_sub(1));
+                    }
+                    KeyCode::Enter => {
+                        if let Some(c) = self.text.chapters().get(self.chapter_sel) {
+                            self.index = c.start;
+                        }
+                        self.mode = Mode::Normal;
+                    }
+                    _ => {}
+                }
+            }
             Mode::Changed => match key.code {
                 KeyCode::Char('r') => {
                     self.index = 0;
@@ -217,9 +271,19 @@ impl App {
             KeyCode::Char('n') => self.jump_chapter(true),
             KeyCode::Char('p') => self.jump_chapter(false),
             KeyCode::Char('?') => self.mode = Mode::Help,
+            KeyCode::Char('/') => {
+                self.input.clear();
+                self.mode = Mode::Search;
+            }
             KeyCode::Char('g') => {
                 self.input.clear();
                 self.mode = Mode::Goto;
+            }
+            KeyCode::Char('c') => {
+                if !self.text.chapters().is_empty() {
+                    self.chapter_sel = self.text.chapter_at(self.index).unwrap_or(0);
+                    self.mode = Mode::Chapters;
+                }
             }
             KeyCode::Char('-') => self.wpm = self.wpm.saturating_sub(10).max(30),
             KeyCode::Char('+') | KeyCode::Char('=') => self.wpm = (self.wpm + 10).min(2000),
@@ -273,7 +337,9 @@ impl App {
 
         match self.mode {
             Mode::Help => self.draw_help(frame, area),
-            Mode::Goto => self.draw_input(frame, area),
+            Mode::Goto => self.draw_input(frame, area, "goto % or word"),
+            Mode::Search => self.draw_input(frame, area, "find (/ next)"),
+            Mode::Chapters => self.draw_chapters(frame, area),
             Mode::Changed => self.draw_changed(frame, area),
             Mode::Normal => {}
         }
@@ -379,7 +445,9 @@ impl App {
             Line::from("- / +    words per minute"),
             Line::from("[ / ]    chunk size (words on screen)"),
             Line::from("g        goto percentage or word number"),
-            Line::from("n / p    next / previous chapter (EPUB)"),
+            Line::from("/        find text"),
+            Line::from("c        chapter list"),
+            Line::from("n / p    next / previous chapter"),
             Line::from("r        restart from the beginning"),
             Line::from("s        save and quit"),
             Line::from("q        quit (progress is kept)"),
@@ -391,13 +459,35 @@ impl App {
         );
     }
 
-    fn draw_input(&self, frame: &mut Frame, area: Rect) {
+    fn draw_input(&self, frame: &mut Frame, area: Rect, title: &str) {
         let popup = centered(area, 40, 3);
         frame.render_widget(Clear, popup);
         let text = format!("> {}_", self.input);
         frame.render_widget(
-            Paragraph::new(text).block(Block::bordered().title("goto % or word")),
+            Paragraph::new(text).block(Block::bordered().title(title)),
             popup,
+        );
+    }
+
+    fn draw_chapters(&self, frame: &mut Frame, area: Rect) {
+        let chapters = self.text.chapters();
+        let popup = centered(area, 60, (chapters.len() as u16 + 3).min(area.height));
+        frame.render_widget(Clear, popup);
+        let items: Vec<ListItem> = chapters
+            .iter()
+            .map(|c| ListItem::new(c.title.clone()))
+            .collect();
+        let mut state = ListState::default();
+        state.select(Some(self.chapter_sel));
+        let list = List::new(items).highlight_style(
+            Style::default()
+                .fg(self.accent)
+                .add_modifier(Modifier::BOLD),
+        );
+        frame.render_stateful_widget(
+            list.block(Block::bordered().title("chapters · enter jump · esc")),
+            popup,
+            &mut state,
         );
     }
 
